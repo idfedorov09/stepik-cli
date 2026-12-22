@@ -1,0 +1,6 @@
+bin/
+/stepik
+dist/
+stepik-course-*/
+*.test
+.DS_Store
