@@ -30,14 +30,14 @@ func prompt(r *bufio.Reader, label string) string {
 func newLoginCmd() *cobra.Command {
 	var clientID, secret string
 	var port int
-	var noOpen bool
+	var noOpen, manual bool
 	c := &cobra.Command{
 		Use:   "login",
 		Short: "Войти через браузер (Authorization Code flow)",
 		Long: `Войти в Stepik через браузер.
 
 Перед первым входом создайте OAuth-приложение: https://stepik.org/oauth2/applications/
-  - Client type:         confidential (или public)
+  - Client type:         public (секрет не нужен) или confidential
   - Authorization grant: authorization-code
   - Redirect uris:       http://127.0.0.1:18787/callback   (порт можно сменить флагом --port)
 
@@ -67,7 +67,7 @@ func newLoginCmd() *cobra.Command {
 			if cfg.ClientID == "" {
 				return fmt.Errorf("client id не задан")
 			}
-			tok, err := auth.Login(cmd.Context(), auth.OAuth{ClientID: cfg.ClientID, ClientSecret: cfg.ClientSecret}, cfg.Port, !noOpen, os.Stderr)
+			tok, err := auth.Login(cmd.Context(), auth.OAuth{ClientID: cfg.ClientID, ClientSecret: cfg.ClientSecret}, cfg.Port, !noOpen, manual, os.Stdin, os.Stderr)
 			if err != nil {
 				return err
 			}
@@ -94,6 +94,7 @@ func newLoginCmd() *cobra.Command {
 	c.Flags().StringVar(&clientID, "client-id", "", "Client ID OAuth-приложения")
 	c.Flags().StringVar(&secret, "client-secret", "", "Client Secret OAuth-приложения")
 	c.Flags().IntVar(&port, "port", config.DefaultPort, "порт локального callback-сервера")
+	c.Flags().BoolVar(&manual, "manual", false, "ручной режим: без локального сервера, вставить адрес после подтверждения (для удалённых машин)")
 	c.Flags().BoolVar(&noOpen, "no-browser", false, "не открывать браузер автоматически, только вывести ссылку")
 	return c
 }

@@ -2,6 +2,7 @@
 package auth
 
 import (
+	"bufio"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -140,13 +141,42 @@ func openBrowser(u string) error {
 	return cmd.Start()
 }
 
-// Login выполняет браузерный вход: поднимает callback-сервер на 127.0.0.1,
-// открывает страницу авторизации и обменивает код на токен.
-func Login(ctx context.Context, o OAuth, port int, open bool, out io.Writer) (*config.Token, error) {
-	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
-	if err != nil {
-		return nil, fmt.Errorf("не удалось занять порт %d для callback: %w", port, err)
+// parseCallback достаёт code из вставленной пользователем ссылки (или голого кода).
+func parseCallback(input, state string) (string, error) {
+	input = strings.TrimSpace(input)
+	if input == "" {
+		return "", errors.New("пустой ввод")
 	}
+	if !strings.Contains(input, "code=") && !strings.Contains(input, "://") {
+		return input, nil // голый код
+	}
+	u, err := url.Parse(input)
+	if err != nil {
+		return "", err
+	}
+	q := u.Query()
+	if e := q.Get("error"); e != "" {
+		return "", fmt.Errorf("авторизация отклонена: %s %s", e, q.Get("error_description"))
+	}
+	if st := q.Get("state"); st != "" && st != state {
+		return "", errors.New("несовпадение state: ссылка от другой попытки входа")
+	}
+	code := q.Get("code")
+	if code == "" {
+		return "", errors.New("в ссылке нет параметра code")
+	}
+	return code, nil
+}
+
+// Login выполняет браузерный вход (Authorization Code flow).
+//
+// Работает двумя способами одновременно:
+//   - автоматически: локальный callback-сервер на 127.0.0.1:port (браузер на той же машине);
+//   - вручную: пользователь вставляет в терминал адрес, на который его перебросило после
+//     подтверждения (нужно, если CLI запущен на удалённой машине). manual=true отключает сервер.
+//
+// Если порт занят, остаётся ручной способ.
+func Login(ctx context.Context, o OAuth, port int, open, manual bool, in io.Reader, out io.Writer) (*config.Token, error) {
 	redirect := RedirectURI(port)
 	state := randomState()
 
@@ -154,46 +184,74 @@ func Login(ctx context.Context, o OAuth, port int, open bool, out io.Writer) (*c
 		code string
 		err  error
 	}
-	ch := make(chan result, 1)
+	ch := make(chan result, 4)
 	var once sync.Once
 	send := func(r result) { once.Do(func() { ch <- r }) }
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("/callback", func(w http.ResponseWriter, r *http.Request) {
-		q := r.URL.Query()
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		if e := q.Get("error"); e != "" {
-			fmt.Fprintf(w, "<h3>Ошибка авторизации: %s</h3>", html.EscapeString(e+" "+q.Get("error_description")))
-			send(result{err: fmt.Errorf("авторизация отклонена: %s %s", e, q.Get("error_description"))})
-			return
+	listening := false
+	if !manual {
+		if ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port)); err != nil {
+			fmt.Fprintf(out, "(порт %d занят — автоматический callback недоступен, используйте ручной ввод ниже)\n", port)
+		} else {
+			listening = true
+			mux := http.NewServeMux()
+			mux.HandleFunc("/callback", func(w http.ResponseWriter, r *http.Request) {
+				q := r.URL.Query()
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				if e := q.Get("error"); e != "" {
+					fmt.Fprintf(w, "<h3>Ошибка авторизации: %s</h3>", html.EscapeString(e+" "+q.Get("error_description")))
+					send(result{err: fmt.Errorf("авторизация отклонена: %s %s", e, q.Get("error_description"))})
+					return
+				}
+				if q.Get("state") != state {
+					http.Error(w, "state mismatch", http.StatusBadRequest)
+					return
+				}
+				code := q.Get("code")
+				if code == "" {
+					http.Error(w, "no code", http.StatusBadRequest)
+					return
+				}
+				fmt.Fprint(w, "<h3>stepik-cli: вход выполнен. Эту вкладку можно закрыть.</h3>")
+				send(result{code: code})
+			})
+			srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+			go func() { _ = srv.Serve(ln) }()
+			defer func() {
+				sctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+				defer cancel()
+				_ = srv.Shutdown(sctx)
+			}()
 		}
-		if q.Get("state") != state {
-			http.Error(w, "state mismatch", http.StatusBadRequest)
-			send(result{err: errors.New("несовпадение state в callback")})
-			return
-		}
-		code := q.Get("code")
-		if code == "" {
-			http.Error(w, "no code", http.StatusBadRequest)
-			return
-		}
-		fmt.Fprint(w, "<h3>stepik-cli: вход выполнен. Эту вкладку можно закрыть.</h3>")
-		send(result{code: code})
-	})
-	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
-	go func() { _ = srv.Serve(ln) }()
-	defer func() {
-		sctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		_ = srv.Shutdown(sctx)
-	}()
+	}
 
 	authURL := o.AuthURL(redirect, state)
-	fmt.Fprintf(out, "Открываю браузер для входа в Stepik.\nЕсли он не открылся, перейдите по ссылке:\n\n  %s\n\nОжидаю callback на %s ...\n", authURL, redirect)
-	if open {
+	fmt.Fprintf(out, "\nОткройте ссылку в браузере и подтвердите доступ:\n\n  %s\n\n", authURL)
+	if listening {
+		fmt.Fprintf(out, "Если браузер на этой же машине — всё произойдёт автоматически (callback %s).\n", redirect)
+	}
+	fmt.Fprintf(out, "Если CLI запущен на удалённой машине: после подтверждения браузер перейдёт на адрес\n"+
+		"%s?code=... (страница не загрузится — это нормально).\nСкопируйте этот адрес целиком из адресной строки и вставьте сюда, затем Enter:\n> ", redirect)
+	if open && !manual {
 		if err := openBrowser(authURL); err != nil {
 			fmt.Fprintf(os.Stderr, "(не удалось открыть браузер автоматически: %v)\n", err)
 		}
+	}
+
+	if in != nil {
+		go func() {
+			sc := bufio.NewScanner(in)
+			sc.Buffer(make([]byte, 64*1024), 1<<20)
+			for sc.Scan() {
+				code, err := parseCallback(sc.Text(), state)
+				if err != nil {
+					fmt.Fprintf(out, "%v. Попробуйте ещё раз:\n> ", err)
+					continue
+				}
+				send(result{code: code})
+				return
+			}
+		}()
 	}
 
 	select {
@@ -202,8 +260,8 @@ func Login(ctx context.Context, o OAuth, port int, open bool, out io.Writer) (*c
 			return nil, r.err
 		}
 		return o.Exchange(ctx, r.code, redirect)
-	case <-time.After(5 * time.Minute):
-		return nil, errors.New("таймаут ожидания авторизации (5 минут)")
+	case <-time.After(10 * time.Minute):
+		return nil, errors.New("таймаут ожидания авторизации (10 минут)")
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
