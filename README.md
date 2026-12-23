@@ -11,8 +11,9 @@ Read-only CLI для [Stepik](https://stepik.org), написанный на Go.
 
 ```bash
 go install github.com/idfedorov09/stepik-cli/cmd/stepik@latest
-# или из исходников
-make build   # bin/stepik
+# или из исходников: бинарник в ~/.local/bin + автодополнение bash + skill
+make install-all
+# автодополнение для других оболочек: stepik completion zsh|fish|powershell
 ```
 
 ## Авторизация (OAuth2 через браузер)
