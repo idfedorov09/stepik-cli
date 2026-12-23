@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Flex — число, которое API иногда отдаёт строкой ("1.0").
@@ -21,6 +22,28 @@ func (f *Flex) UnmarshalJSON(b []byte) error {
 		return nil
 	}
 	*f = Flex(v)
+	return nil
+}
+
+// FlexTime — время, которое API отдаёт то строкой ISO, то числом (unix-секунды, иногда мс).
+// После разбора всегда хранится как строка RFC3339 (UTC) или "".
+type FlexTime string
+
+func (f *FlexTime) UnmarshalJSON(b []byte) error {
+	s := strings.Trim(string(b), `"`)
+	if s == "" || s == "null" {
+		*f = ""
+		return nil
+	}
+	if v, err := strconv.ParseFloat(s, 64); err == nil {
+		sec := int64(v)
+		if sec > 1e11 { // миллисекунды
+			sec /= 1000
+		}
+		*f = FlexTime(time.Unix(sec, 0).UTC().Format(time.RFC3339))
+		return nil
+	}
+	*f = FlexTime(s)
 	return nil
 }
 
@@ -150,22 +173,22 @@ type Step struct {
 func (s Step) IsQuiz() bool { return s.Block.Name != "text" && s.Block.Name != "video" }
 
 type Progress struct {
-	ID           string `json:"id"`
-	LastViewed   string `json:"last_viewed"`
-	Score        Flex   `json:"score"`
-	Cost         Flex   `json:"cost"`
-	NSteps       int    `json:"n_steps"`
-	NStepsPassed int    `json:"n_steps_passed"`
-	IsPassed     bool   `json:"is_passed"`
+	ID           string   `json:"id"`
+	LastViewed   FlexTime `json:"last_viewed"`
+	Score        Flex     `json:"score"`
+	Cost         Flex     `json:"cost"`
+	NSteps       int      `json:"n_steps"`
+	NStepsPassed int      `json:"n_steps_passed"`
+	IsPassed     bool     `json:"is_passed"`
 }
 
 type UserCourse struct {
-	ID         int    `json:"id"`
-	Course     int    `json:"course"`
-	IsFavorite bool   `json:"is_favorite"`
-	IsPinned   bool   `json:"is_pinned"`
-	IsArchived bool   `json:"is_archived"`
-	LastViewed string `json:"last_viewed"`
+	ID         int      `json:"id"`
+	Course     int      `json:"course"`
+	IsFavorite bool     `json:"is_favorite"`
+	IsPinned   bool     `json:"is_pinned"`
+	IsArchived bool     `json:"is_archived"`
+	LastViewed FlexTime `json:"last_viewed"`
 }
 
 type LastStep struct {
@@ -272,7 +295,7 @@ type CourseGrade struct {
 	RankPosition int             `json:"rank_position"`
 	UsersCount   int             `json:"users_count"`
 	DateJoined   string          `json:"date_joined"`
-	LastViewed   string          `json:"last_viewed"`
+	LastViewed   FlexTime        `json:"last_viewed"`
 	CertURL      string          `json:"certificate_url"`
 	CertIssued   string          `json:"certificate_issue_date"`
 	CertRegular  string          `json:"certificate_issue_regular_date"`

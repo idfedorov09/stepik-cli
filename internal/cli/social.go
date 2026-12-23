@@ -435,7 +435,7 @@ func newGradesCmd() *cobra.Command {
 				if g.UsersCount > 0 {
 					fmt.Fprintf(w, "Место в рейтинге: %d из %d\n", g.RankPosition, g.UsersCount)
 				}
-				fmt.Fprintf(w, "Записались: %s | последний просмотр: %s\n", fmtTime(g.DateJoined), fmtTime(g.LastViewed))
+				fmt.Fprintf(w, "Записались: %s | последний просмотр: %s\n", fmtTime(g.DateJoined), fmtTime(string(g.LastViewed)))
 				if g.CertURL != "" {
 					fmt.Fprintf(w, "Сертификат: %s (%s)\n", g.CertURL, fmtTime(g.CertIssued))
 				} else {

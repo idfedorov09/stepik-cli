@@ -319,12 +319,12 @@ func newCoursesCmd() *cobra.Command {
 					continue
 				}
 				r := CourseRow{ID: co.ID, Title: co.Title, URL: courseURL(co.ID), Enrolled: enrolled,
-					Favorite: uc.IsFavorite, Archived: uc.IsArchived, LastViewed: uc.LastViewed}
+					Favorite: uc.IsFavorite, Archived: uc.IsArchived, LastViewed: string(uc.LastViewed)}
 				if p := pm[co.Progress]; p != nil {
 					r.Passed, r.Total, r.Score, r.Cost = p.NStepsPassed, p.NSteps, float64(p.Score), float64(p.Cost)
 					r.Percent = pct(r.Score, r.Cost)
 					if p.LastViewed != "" {
-						r.LastViewed = p.LastViewed
+						r.LastViewed = string(p.LastViewed)
 					}
 					if co.CertificateRegular != nil && float64(*co.CertificateRegular) > 0 {
 						v := max(0, float64(*co.CertificateRegular)-r.Score)
