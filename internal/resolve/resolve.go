@@ -1,4 +1,7 @@
-// Package resolve разбирает ссылки и идентификаторы Stepik.
+// Package resolve parses Stepik identifiers and browser URLs.
+//
+// Users and agents can pass either a numeric id or a URL copied from the
+// browser wherever a course, lesson or step is expected.
 package resolve
 
 import (
@@ -9,41 +12,50 @@ import (
 	"strings"
 )
 
+// Kind is the kind of object a Ref points to.
 type Kind int
 
+// Kinds of references.
 const (
+	// KindUnknown is a bare number; its meaning depends on the caller.
 	KindUnknown Kind = iota
+	// KindCourse is a course URL; ID is the course id.
 	KindCourse
+	// KindLesson is a lesson URL; ID is the lesson id.
 	KindLesson
-	KindStep       // ID — реальный step id
-	KindLessonStep // ID — lesson id, Pos — позиция шага в уроке
+	// KindLessonStep is a step URL; ID is the lesson id and Pos the 1-based
+	// position of the step in the lesson (not a step id).
+	KindLessonStep
 )
 
-// Ref — разобранная ссылка.
+// Ref is a parsed reference.
 type Ref struct {
 	Kind Kind
 	ID   int
 	Pos  int
 }
 
-var trailID = regexp.MustCompile(`(\d+)$`)
+var trailingID = regexp.MustCompile(`(\d+)$`)
 
+// slugID extracts the id from a path segment such as "Some-Title-58852".
 func slugID(seg string) (int, bool) {
-	seg, _ = url.PathUnescape(seg)
-	m := trailID.FindStringSubmatch(seg)
+	if unescaped, err := url.PathUnescape(seg); err == nil {
+		seg = unescaped
+	}
+	m := trailingID.FindStringSubmatch(seg)
 	if m == nil {
 		return 0, false
 	}
-	n, _ := strconv.Atoi(m[1])
-	return n, true
+	n, err := strconv.Atoi(m[1])
+	return n, err == nil
 }
 
-// Parse разбирает число или URL Stepik:
+// Parse parses a number or a Stepik URL:
 //
 //	58852
 //	https://stepik.org/course/Slug-58852/syllabus
 //	https://stepik.org/lesson/Slug-290248/step/3?unit=271724
-//	https://stepik.org/lesson/290248
+//	stepik.org/lesson/290248
 func Parse(s string) (Ref, error) {
 	s = strings.TrimSpace(s)
 	if n, err := strconv.Atoi(s); err == nil {
@@ -54,35 +66,31 @@ func Parse(s string) (Ref, error) {
 	}
 	u, err := url.Parse(s)
 	if err != nil || u.Path == "" {
-		return Ref{}, fmt.Errorf("не удалось разобрать %q как id или ссылку Stepik", s)
+		return Ref{}, fmt.Errorf("%q не похоже на id или ссылку Stepik", s)
 	}
 	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
 	for i, p := range parts {
-		switch p {
-		case "course", "lesson":
-			if i+1 >= len(parts) {
-				continue
-			}
-			id, ok := slugID(parts[i+1])
-			if !ok {
-				continue
-			}
-			if p == "course" {
-				return Ref{Kind: KindCourse, ID: id}, nil
-			}
-			if i+3 < len(parts) && parts[i+2] == "step" {
-				pos, err := strconv.Atoi(parts[i+3])
-				if err == nil {
-					return Ref{Kind: KindLessonStep, ID: id, Pos: pos}, nil
-				}
-			}
-			return Ref{Kind: KindLesson, ID: id}, nil
+		if (p != "course" && p != "lesson") || i+1 >= len(parts) {
+			continue
 		}
+		id, ok := slugID(parts[i+1])
+		if !ok {
+			continue
+		}
+		if p == "course" {
+			return Ref{Kind: KindCourse, ID: id}, nil
+		}
+		if i+3 < len(parts) && parts[i+2] == "step" {
+			if pos, err := strconv.Atoi(parts[i+3]); err == nil {
+				return Ref{Kind: KindLessonStep, ID: id, Pos: pos}, nil
+			}
+		}
+		return Ref{Kind: KindLesson, ID: id}, nil
 	}
-	return Ref{}, fmt.Errorf("не удалось найти course/lesson в ссылке %q", s)
+	return Ref{}, fmt.Errorf("в ссылке %q нет course или lesson", s)
 }
 
-// Course возвращает id курса из числа или ссылки.
+// Course returns the course id from a number or a course URL.
 func Course(s string) (int, error) {
 	r, err := Parse(s)
 	if err != nil {
@@ -94,7 +102,7 @@ func Course(s string) (int, error) {
 	return r.ID, nil
 }
 
-// Lesson возвращает id урока из числа или ссылки (в т.ч. ссылки на шаг).
+// Lesson returns the lesson id from a number, a lesson URL or a step URL.
 func Lesson(s string) (int, error) {
 	r, err := Parse(s)
 	if err != nil {
@@ -103,6 +111,7 @@ func Lesson(s string) (int, error) {
 	switch r.Kind {
 	case KindUnknown, KindLesson, KindLessonStep:
 		return r.ID, nil
+	default:
+		return 0, fmt.Errorf("%q — не ссылка на урок", s)
 	}
-	return 0, fmt.Errorf("%q — не ссылка на урок", s)
 }

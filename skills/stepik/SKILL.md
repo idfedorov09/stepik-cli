@@ -10,7 +10,7 @@ CLI **только читает** данные. Он не отправляет �
 сдать решение, дай код/подсказку текстом, а отправит он сам на сайте.
 
 ## Правила работы
-- Всегда добавляй `--json` — вывод стабильный и компактный (иначе таблицы для людей).
+- Всегда добавляй `-o json` — вывод стабильный и компактный (иначе таблицы для людей).
 - Везде, где нужен курс/урок/шаг, можно передать **id или ссылку из браузера**.
   В ссылке `https://stepik.org/lesson/58852/step/3` число `3` — это *позиция* шага в уроке, а не id; CLI сам это резолвит.
 - Если команда пишет «не выполнен вход» — попроси пользователя выполнить `stepik auth login` (откроется браузер). Сам логин не делай.
@@ -21,38 +21,38 @@ CLI **только читает** данные. Он не отправляет �
 
 | Вопрос пользователя | Команда |
 |---|---|
-| Какие курсы я прохожу, прогресс? | `stepik courses --json` (`--archived`, `--favorite`, `--all`) |
-| Где я остановился, что дальше? | `stepik next <курс> --json` |
-| Что в курсе, что пройдено? | `stepik course <курс> --json` (`--steps` — до уровня шагов) |
-| О чём курс, рейтинг, требования? | `stepik info <курс> --json` |
-| Что в уроке? | `stepik lesson <урок> --json` |
-| Условие задачи / теория | `stepik step <шаг> --json` (поле `text_markdown`, для кода — `options`: шаблоны, лимиты, примеры) |
-| Что говорят в видео | `stepik subtitles <шаг> --json` (`--lang ru`) |
-| Что я отправлял по задаче | `stepik submissions --step <шаг> --json --limit 10` |
-| Все мои попытки в уроке | `stepik submissions --lesson <урок> --json` |
-| Разобрать одно решение целиком | `stepik submission <id> --json` |
+| Какие курсы я прохожу, прогресс? | `stepik courses -o json` (`--archived`, `--favorite`, `--all`) |
+| Где я остановился, что дальше? | `stepik next <курс> -o json` |
+| Что в курсе, что пройдено? | `stepik course <курс> -o json` (`--steps` — до уровня шагов) |
+| О чём курс, рейтинг, требования? | `stepik info <курс> -o json` |
+| Что в уроке? | `stepik lesson <урок> -o json` |
+| Условие задачи / теория | `stepik step <шаг> -o json` (поле `text_markdown`, для кода — `options`: шаблоны, лимиты, примеры) |
+| Что говорят в видео | `stepik subtitles <шаг> -o json` (`--lang ru`) |
+| Что я отправлял по задаче | `stepik submissions --step <шаг> -o json --limit 10` |
+| Все мои попытки в уроке | `stepik submissions --lesson <урок> -o json` |
+| Разобрать одно решение целиком | `stepik submission <id> -o json` |
 | Как менялось решение | `stepik submission diff <id1> <id2>` |
-| Обсуждение под шагом | `stepik comments <шаг> --json --replies` |
-| Мой темп, стрик, активность | `stepik activity --json` |
-| Профиль | `stepik me --json`, `stepik whoami` |
-| Баллы, место в рейтинге | `stepik grades <курс> --json` |
-| Уведомления | `stepik notifications --unread --json` |
-| Сертификаты | `stepik certificates --json` |
-| Подобрать курс | `stepik search "go" --free --certificate --json`, затем `stepik reviews <курс>` |
-| Список желаний | `stepik wishlist --json` |
+| Обсуждение под шагом | `stepik comments <шаг> -o json --replies` |
+| Мой темп, стрик, активность | `stepik activity -o json` |
+| Профиль | `stepik me -o json`, `stepik whoami` |
+| Баллы, место в рейтинге | `stepik grades <курс> -o json` |
+| Уведомления | `stepik notifications --unread -o json` |
+| Сертификаты | `stepik certificates -o json` |
+| Подобрать курс | `stepik search "go" --free --certificate -o json`, затем `stepik reviews <курс>` |
+| Список желаний | `stepik wishlist -o json` |
 | Прочитать весь урок целиком | `stepik download lesson <урок> --dir /tmp/x` и прочитать `/tmp/x/lesson.md` (видео не качай без просьбы) |
 | Выгрузить решения курса на диск | `stepik export <курс> --dir ./out` |
 
 ## Рецепты
-**«Как у меня дела?»** → `stepik courses --json`, `stepik activity --json`, затем `stepik next <id> --json` по активному курсу.
+**«Как у меня дела?»** → `stepik courses -o json`, `stepik activity -o json`, затем `stepik next <id> -o json` по активному курсу.
 
-**«Помоги с задачей»** → `stepik step <url> --json` (условие) → `stepik submissions --step <url> --json --limit 5`
-(что уже пробовал, `hint`/`feedback` грейдера, статус `wrong`/`correct`) → при необходимости `stepik comments <url> --json`.
+**«Помоги с задачей»** → `stepik step <url> -o json` (условие) → `stepik submissions --step <url> -o json --limit 5`
+(что уже пробовал, `hint`/`feedback` грейдера, статус `wrong`/`correct`) → при необходимости `stepik comments <url> -o json`.
 Объясни ошибку и направь, не пиши готовое решение без просьбы.
 
-**«Разбери мой код»** → `stepik submission <id> --json` (код + условие) и `stepik submission diff <старый> <новый>`.
+**«Разбери мой код»** → `stepik submission <id> -o json` (код + условие) и `stepik submission diff <старый> <новый>`.
 
-**«Законспектируй видеоурок»** → `stepik lesson <урок> --json`, для видеошагов `stepik subtitles <шаг> --json`.
+**«Законспектируй видеоурок»** → `stepik lesson <урок> -o json`, для видеошагов `stepik subtitles <шаг> -o json`.
 
 ## Поля, которые стоит знать
 - Прогресс: `steps_passed/steps_total`, `score/cost`, `percent`; у курса ещё `points_to_certificate`.

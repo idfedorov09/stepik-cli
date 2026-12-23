@@ -1,6 +1,7 @@
 bin/
 /stepik
 dist/
+coverage.out
 stepik-course-*/
 *.test
 .DS_Store

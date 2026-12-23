@@ -1,0 +1,90 @@
+version: "3"
+
+vars:
+  BINARY: stepik
+  PKG: github.com/idfedorov09/stepik-cli
+  VERSION:
+    sh: git describe --tags --always --dirty 2>/dev/null || echo dev
+  LDFLAGS: -s -w -X {{.PKG}}/internal/version.gitVersion={{.VERSION}}
+  BIN_DIR: '{{.BIN_DIR | default (printf "%s/.local/bin" .HOME)}}'
+  COMPLETION_DIR: '{{.HOME}}/.local/share/bash-completion/completions'
+  STATICCHECK: honnef.co/go/tools/cmd/staticcheck@2026.2.2
+
+env:
+  CGO_ENABLED: "0"
+
+tasks:
+  default:
+    desc: Список задач
+    cmds:
+      - task --list
+    silent: true
+
+  build:
+    desc: Собрать бинарник в ./bin
+    sources: ["**/*.go", "go.mod", "go.sum", "skills/**/*.md"]
+    generates: ["bin/{{.BINARY}}"]
+    cmds:
+      - go build -trimpath -ldflags "{{.LDFLAGS}}" -o bin/{{.BINARY}} ./cmd/stepik
+
+  run:
+    desc: "Запустить CLI из исходников: task run -- courses"
+    cmds:
+      - go run ./cmd/stepik {{.CLI_ARGS}}
+
+  fmt:
+    desc: Отформатировать код
+    cmds:
+      - gofmt -s -w .
+      - go mod tidy
+
+  vet:
+    desc: go vet
+    cmds:
+      - go vet ./...
+
+  lint:
+    desc: gofmt-проверка, go vet и staticcheck
+    deps: [vet]
+    cmds:
+      - test -z "$(gofmt -s -l .)" || (gofmt -s -l . && echo "запустите task fmt" && exit 1)
+      - go run {{.STATICCHECK}} ./...
+
+  test:
+    desc: Юнит-тесты с race-детектором
+    env:
+      CGO_ENABLED: "1"
+    cmds:
+      - go test -race -count=1 ./...
+
+  cover:
+    desc: Покрытие тестами
+    cmds:
+      - go test -coverprofile=coverage.out ./...
+      - go tool cover -func=coverage.out | tail -1
+
+  check:
+    desc: Всё перед коммитом — lint и test
+    cmds:
+      - task: lint
+      - task: test
+
+  install:
+    desc: Установить бинарник, автодополнение bash и skill для агента
+    deps: [build]
+    cmds:
+      - mkdir -p {{.BIN_DIR}} {{.COMPLETION_DIR}}
+      - install -m 0755 bin/{{.BINARY}} {{.BIN_DIR}}/{{.BINARY}}
+      - "{{.BIN_DIR}}/{{.BINARY}} completion bash > {{.COMPLETION_DIR}}/{{.BINARY}}"
+      - "{{.BIN_DIR}}/{{.BINARY}} skill install"
+      - echo "установлено {{.BIN_DIR}}/{{.BINARY}} ({{.VERSION}}); откройте новый терминал для автодополнения"
+
+  uninstall:
+    desc: Удалить бинарник и автодополнение
+    cmds:
+      - rm -f {{.BIN_DIR}}/{{.BINARY}} {{.COMPLETION_DIR}}/{{.BINARY}}
+
+  clean:
+    desc: Удалить артефакты сборки
+    cmds:
+      - rm -rf bin coverage.out
