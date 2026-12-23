@@ -22,8 +22,6 @@ tasks:
 
   build:
     desc: Собрать бинарник в ./bin
-    sources: ["**/*.go", "go.mod", "go.sum", "skills/**/*.md"]
-    generates: ["bin/{{.BINARY}}"]
     cmds:
       - go build -trimpath -ldflags "{{.LDFLAGS}}" -o bin/{{.BINARY}} ./cmd/stepik
 
