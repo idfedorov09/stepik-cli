@@ -68,7 +68,7 @@ func newRoot() *cobra.Command {
 		newCommentsCmd(),
 		newSearchCmd(), newReviewsCmd(), newWishlistCmd(),
 		newNotificationsCmd(), newGradesCmd(), newCertificatesCmd(),
-		newExportCmd(), newSkillCmd(),
+		newExportCmd(), newDownloadCmd(), newSkillCmd(),
 	)
 	return root
 }

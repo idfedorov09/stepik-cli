@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"github.com/idfedorov09/stepik-cli/internal/api"
 	"strings"
 	"testing"
 )
@@ -30,5 +31,20 @@ func TestSlugAndExt(t *testing.T) {
 	}
 	if extFor("python3.11") != "py" || extFor("c++17") != "cpp" || extFor("weird") != "txt" {
 		t.Error("extFor")
+	}
+}
+
+func TestPickVideo(t *testing.T) {
+	v := &api.Video{}
+	for _, q := range []string{"360", "540", "720"} {
+		v.Urls = append(v.Urls, struct {
+			Quality string `json:"quality"`
+			URL     string `json:"url"`
+		}{q, "u" + q})
+	}
+	for want, exp := range map[int]string{720: "u720", 1080: "u720", 600: "u540", 100: "u360"} {
+		if u, _ := pickVideo(v, want); u != exp {
+			t.Errorf("want %d: got %s, expected %s", want, u, exp)
+		}
 	}
 }

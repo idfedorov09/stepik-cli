@@ -40,6 +40,7 @@ CLI **только читает** данные. Он не отправляет �
 | Сертификаты | `stepik certificates --json` |
 | Подобрать курс | `stepik search "go" --free --certificate --json`, затем `stepik reviews <курс>` |
 | Список желаний | `stepik wishlist --json` |
+| Прочитать весь урок целиком | `stepik download lesson <урок> --dir /tmp/x` и прочитать `/tmp/x/lesson.md` (видео не качай без просьбы) |
 | Выгрузить решения курса на диск | `stepik export <курс> --dir ./out` |
 
 ## Рецепты

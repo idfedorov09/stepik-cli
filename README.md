@@ -49,6 +49,7 @@ make build   # bin/stepik
 | `activity` · `me` · `whoami` | активность и стрик; профиль |
 | `grades <course>` · `certificates` · `notifications` · `wishlist` | оценки, сертификаты, уведомления, желаемые курсы |
 | `search <запрос>` · `reviews <course>` | каталог (фильтры `--free --certificate --lang`) и отзывы |
+| `download lesson\|course <id\|url> [--videos --quality 720]` | скачать урок/курс: текст шагов (Markdown), субтитры, видео mp4 |
 | `export <course> --dir out` | выгрузка моих верных решений и условий на диск |
 | `skill` · `skill install` | SKILL.md для ИИ-агента |
 
